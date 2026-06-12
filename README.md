@@ -55,3 +55,8 @@ Includes:
 - `raw_text.txt`
 - `pages/page_XXX.txt`
 - `metadata.json`
+
+----
+
+## Run the Newspaper Server
+`python3 -m http.server 8000`

@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Woodward Post — Structured OCR Viewer</title>
+  <style>
+    :root {
+      --bg: #f6f1e8;
+      --paper: #fffdf8;
+      --ink: #1f1a17;
+      --muted: #6f6256;
+      --line: #ded2c3;
+      --accent: #8b2f22;
+      --accent-soft: #f0d8cf;
+      --ok: #2d6a4f;
+      --warn: #9a6700;
+      --bad: #9b2226;
+      --shadow: 0 10px 30px rgba(40, 25, 10, 0.12);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+      background:
+        radial-gradient(circle at top left, rgba(139,47,34,.12), transparent 30rem),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    header {
+      padding: 32px clamp(18px, 4vw, 48px) 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,253,248,.75);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .masthead {
+      display: flex;
+      gap: 20px;
+      align-items: end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 4.5rem);
+      line-height: .95;
+      letter-spacing: -0.05em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: .95rem;
+      margin-top: 8px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(90px, 1fr));
+      gap: 10px;
+      min-width: min(420px, 100%);
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: var(--paper);
+    }
+
+    .stat strong { display: block; font-size: 1.25rem; }
+    .stat span { color: var(--muted); font: 0.8rem ui-sans-serif, system-ui; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 160px 160px;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    input, select, button {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font: 0.95rem ui-sans-serif, system-ui;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--ink);
+      color: white;
+      border-color: var(--ink);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) 1fr;
+      gap: 22px;
+      padding: 24px clamp(18px, 4vw, 48px) 60px;
+    }
+
+    aside {
+      position: sticky;
+      top: 162px;
+      align-self: start;
+      max-height: calc(100vh - 190px);
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .panel, article {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 16px; }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+      font-family: ui-sans-serif, system-ui;
+    }
+
+    .article-list { display: grid; gap: 8px; }
+
+    .list-item {
+      width: 100%;
+      text-align: left;
+      color: var(--ink);
+      background: #fffaf1;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .list-item:hover { border-color: var(--accent); }
+    .list-item.active { background: var(--accent-soft); border-color: var(--accent); }
+    .list-title { font-weight: 700; display: block; }
+    .list-meta { color: var(--muted); font-size: .82rem; font-family: ui-sans-serif, system-ui; }
+
+    .content { display: grid; gap: 22px; }
+
+    article {
+      padding: clamp(18px, 3vw, 34px);
+      scroll-margin-top: 180px;
+    }
+
+    article h2 {
+      margin: 0 0 4px;
+      font-size: clamp(1.7rem, 3.4vw, 3rem);
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+    }
+
+    .byline {
+      color: var(--muted);
+      font-family: ui-sans-serif, system-ui;
+      margin-bottom: 14px;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 20px; }
+
+    .badge {
+      border-radius: 999px;
+      padding: 4px 9px;
+      font: .78rem ui-sans-serif, system-ui;
+      background: #eee4d5;
+      color: var(--muted);
+    }
+
+    .badge.ok { background: #d8f3dc; color: var(--ok); }
+    .badge.warn { background: #fff3bf; color: var(--warn); }
+    .badge.bad { background: #ffe3e3; color: var(--bad); }
+
+    .article-text {
+      white-space: pre-wrap;
+      font-size: 1.08rem;
+    }
+
+    mark { background: #ffe066; padding: 0 .1em; }
+
+    .empty {
+      padding: 28px;
+      border: 1px dashed var(--line);
+      border-radius: var(--radius);
+      background: rgba(255,253,248,.7);
+      color: var(--muted);
+    }
+
+    @media (max-width: 850px) {
+      header { position: static; }
+      .toolbar { grid-template-columns: 1fr; }
+      main { grid-template-columns: 1fr; }
+      aside { position: static; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="masthead">
+      <div>
+        <h1 id="publicationTitle"></h1>
+        <div class="subtitle" id="issueMeta"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong id="pageCount">0</strong><span>pages</span></div>
+        <div class="stat"><strong id="articleCount">0</strong><span>articles</span></div>
+        <div class="stat"><strong id="lowConfCount">0</strong><span>low confidence</span></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="Search titles, authors, article text…" />
+      <select id="pageFilter"><option value="all">All pages</option></select>
+      <select id="confidenceFilter">
+        <option value="all">All confidence</option>
+        <option value="high">High ≥ 0.85</option>
+        <option value="medium">Medium 0.60–0.84</option>
+        <option value="low">Low &lt; 0.60</option>
+      </select>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="panel">
+        <h2>Articles</h2>
+        <div class="article-list" id="articleList"></div>
+      </div>
+    </aside>
+    <section class="content" id="content"></section>
+  </main>
+
+
+<script id="issue-data" type="application/json"> 
+{
+  "issue_metadata": {
+    "publication_title": null,
+    "date": "December 1958",
+    "series": null
+  },
+  "pages": [
+    {
+      "page_number": 1,
+      "is_masthead": false,
+      "publication": {
+        "title": null,
+        "date": null,
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "YEAR'S FIRST PUBLIC PERFORMANCE",
+          "author": null,
+          "text": "On Wednesday, December 3, the Glee Club, under the direction of Dr. Hoggard, gave a concert of sacred, secular, and Christmas music for the Alabama Federation of Music Clubs at Canterbury Methodist Church. The program was as follows: \u201cAmericag,\u201d \u201cDe Animals Are Comin\u2019\u201d - a spiritual; \u201cEv\u2019ry Time\u201d \u2014 a spiritual; \u201cVive L\u2019Amour\u201d with Jesse Shearin, soloist; \u201cPauvre Pierrot\u201d - Kern, with Mary Lynn Draper, soloist; three parts of \u201cCarmina Burana\u201d - Orff; a medley of Christmas carols: \u201cCarol of the Drum;\u201d \u201cWhile Shepherds Watched\u201d \u2014 a double chorus; \u201cCarol of the Bells\u201d and \u201cO Holy Night,\u201d with Mary Lynn Draper, soloist. Accompanying the Glee Club were Walter Moeck, ISS brass teacher, trumpet; Barry Shank, 1st trumpet with the Birmingham Symphony; and William Leon of Howard College, trumpet. Student accompanists were Neely Bruce, piano; Joe Hamner, organ and piano; Jim Haberkorn, organ and piano; and David Dillard, French horn. Dr. Hoggard mentioned that this concert was the first time the Glee Club has sung in public prior to the annual Christmas Pageant. Hoggard said that the Christmas performance should benefit from previous experience.",
+          "confidence": 0.9,
+          "uncertain_fields": []
+        },
+        {
+          "title": "ISS WILL SOON HEAR WEDDING BELLS",
+          "author": null,
+          "text": "Mr. Bernard Doering announced recently that he will be married to Miss Jane O'Connor of Bergenfield, New Jersey, on December 27. Mr. Doering, French and Latin teacher, met Miss O'Connor in the summer of 1957 while studying at the University.",
+          "confidence": 0.8,
+          "uncertain_fields": [
+            "author",
+            "text"
+          ]
+        },
+        {
+          "title": "SOPHOMORES TAKE LEAD IN SCHOOLWIDE PROJECT",
+          "author": null,
+          "text": "The most extensive project to be undertaken during the year by the entire school community will culminate Thursday, December 18, when the annual ISS Christmas Pageant is staged in the gymnasium. The Sophomore Class has undertaken the 1958 Pageant as a special project and will supply the manual labor and spirit needed to carry out the job. In assuming such a responsibility, the class hopes to achieve added coherence and to learn to assume its share of leadership in the community. Steve Coleman, Allan Cruse, and Mac Moncus will supervise work on the project. Adult community members with specially designated areas of endeavor are: make-up, Bernard Doering; stable construction, Bob Moore; star construction, Ethel Warren; costumes and decoration, faculty wives; music and general coordination, Lara Hoggard. Needless to say, the whole faculty and staff will play major roles in the Pageant\u2019s success. At press time, complete pageant programming was not available. The following outline is probable: a brass ensemble concert preceding the program, a short Christmas concert by the Glee Club, and finally, \u201cThe Christmas Crib\u201d \u2014 a pageant by Roy Ringwald. The ISS Brass Ensemble consists of Walter Moeck, trumpet, and teacher at ISS; David Dillard, horn; David Rinald, trombone; and Dick Morlan, tuba. This group has worked together for two years. Instrumentalists who will accompany the Glee Club are: Marian Hardin, harp; Patrick ...",
+          "confidence": 0.85,
+          "uncertain_fields": [
+            "text"
+          ]
+        }
+      ],
+      "confidence_overall": 0.85,
+      "flags": []
+    },
+    {
+      "page_number": 2,
+      "is_masthead": false,
+      "publication": {
+        "title": "THE ISSINFO",
+        "date": "December 1958",
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "FROM THE EDITOR'S DESK... \u2014AN AREA OF FREEDOM WON",
+          "author": null,
+          "text": "One year ago, the faculty made a concession of extra study time to members of the Senior class by extending the time of \"Sights out.\" The study situation would be self-enforced and subject to being taken away if it was not used in a responsible manner. The faculty's decision was that each year this privilege could be earned by the Senior class, yet there was no intention of permitting other classes to have this privilege until they became Seniors. This decision was reversed two weeks ago when the faculty granted this same privilege to Juniors. This \"token of trust\" vested in the Juniors reflects an assurance of a living value set forth in our Constitution\u2014namely, that the faculty's policy is to give the largest measure of freedom to students commensurate with the responsibility which they show. Whatever may be written on paper, or spoken in words, has little significance beside our actions, for it is our actions which give meaning to our words. It is not its words, but the faith that a faculty places in its students which we hold and prize!",
+          "confidence": 0.9,
+          "uncertain_fields": []
+        },
+        {
+          "title": "FROM THE EDITOR'S DESK... \u2014AN AREA OF FREEDOM ABUSED",
+          "author": null,
+          "text": "\"If the library problem is not resolved by January, I'm going to take the problem to Dr. Armstrong and request faculty action!\" Miss Baird stated, \u201cStudents are taking books from the library without checking them out, and I have many complaints every day about noise and other disturbances in the library,\" she explained. \"Students do not feel that the library standards are their own,\" commented Mayor Allan Cruse. \"When government deputies ask a boy to be quiet, they are laughed at! No one seems to feel guilty about abuse of library privileges\u2014and as long as students feel library regulations are unimportant, your Council is helpless to solve the problem.\" These two statements reflect the proportion to which indifference toward our library responsibilities has grown. Unless we can come to realize and respect the freedoms of our library, and to take the initiative for upholding them, the faculty will be driven to but one alternative\u2014closing the library after school hours, and faculty supervision of those times when the library is unlocked! Are the freedoms which ISS gives to students really creating responsible citizenship? ISS\u2014Monday, Dec. 8. A clinic soccer game with St. Bernard's School was cheered with enthusiasm by student and faculty spectators. Scores: A-teams, 1-0, St. Bernard's; B-teams, 7-1, ISS.",
+          "confidence": 0.85,
+          "uncertain_fields": []
+        },
+        {
+          "title": "THE COMMUNITY SPEAKS IN THE FORUM - ACTIONS AS BOLD AS WORDS",
+          "author": "Frank Cantey",
+          "text": "The ideal that government at Indian Springs shall be truly a partnership between adolescent and adult is a bold and imaginative concept, accepted wholeheartedly by all members of the community. The effort to attain the ideal is not nearly as bold as the concept itself. It is certainly true that our governmental system as it now exists is an outcome of experience in a continuing effort to widen the area of common agreement among us. It represents an attainment of checks and balances necessary for effective operation of democratic government. Yet there is evidence that it is making increasingly difficult cooperative endeavor of adolescent and adult citizens of the community. Is it possible that we need a new point of view for implementing our ideal of government? We have the habit of talking and apparently, of thinking in terms of \"students\" and \"faculty\" when approaching our problems of government. The emphasis appears to be more on our being a school than on our being a community. To be sure, if we were not a school we would not be a community. But if we think of ourselves primarily as a school, it seems likely that our government can be no more than a school government, an adjunct to the usual structure of school administration and direction. Problems of government stem more naturally from the fact that we are a community. And solution of the problems might come more easily and cooperatively if we considered ourselves first a community, envisioning our roles as student and teacher to be our principle \"industry.\" After all, there is a substantial element of our population which is neither faculty nor student body. Such a point of view in forming our governmental bodies and establishing their roles in the effective operation of our community suggests a responsibility and a voice for all adult, adolescent, teacher, student, and worker. A true partnership might well be unavoidable. Would not such an approach be more in keeping with the boldness of our concept?",
+          "confidence": 0.9,
+          "uncertain_fields": [
+            "author"
+          ]
+        }
+      ],
+      "confidence_overall": 0.85,
+      "flags": []
+    },
+    {
+      "page_number": 3,
+      "is_masthead": true,
+      "publication": {
+        "title": null,
+        "date": "December 1958",
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "SMOKE SIGNALS...",
+          "author": null,
+          "text": "Mmes John Seals and Hugh Thomas, the noted Birmingham duo-piano team, were recently presented in concert in the Town Hall. The informal forty-five minute program consisted of \"A Rondo\" by Weber; \"Variations on a theme by Hayden\" - Brahms; \"Romance, Waltz, It's Lovely Here\" - Rachmaninoff; \"Ritmo\" - Infante; \"Mattie Rag, Jamaican Rhumba\" - Strauss; \"Brasilliera\" from Scaramouche Suite. The Town Hall was filled for the performance by the Indian Springs School-Community and guests from Birmingham. Pianos were supplied and tuned through the courtesy of the Seals Piano Co. Many community members expressed the hope that an ISS Concert Series will be established in the near future which will carry similar attractions for student entertainment.",
+          "confidence": 0.85,
+          "uncertain_fields": [
+            "author"
+          ]
+        },
+        {
+          "title": "Freshmen Teacher Leaves for Army",
+          "author": null,
+          "text": "The Freshmen will lose their Basic Studies teacher to the Army this December. Mr. Robert Johns leaves for Fort Holabird, Maryland where he will report on December 27. Mr. Johns has been given the commission of lieutenant in Army Intelligence since he had four years of R.O.T.C. at Vanderbilt. He will serve for six months, of which time he will spend eighteen weeks in technical training prior to active duty. He will serve in the Active Reserve for seven years. Commenting on his work at ISS, Mr. Johns said \u201cI feel very fortunate to have had the opportunity of gaining my first practical teaching experiences here with the help and guidance of faculty members and Doc.\" (CONTINUED ON PAGE 6)",
+          "confidence": 0.9,
+          "uncertain_fields": [
+            "author"
+          ]
+        },
+        {
+          "title": "Student Standards and Council",
+          "author": "M.D. Smith IV, Commissioner of Recreation",
+          "text": "In line with these thoughts, the Council has been working on the problem of the attitude of students about standards. The attitude seems to be that standards are 'imposed' without student sanction and without recognition of student opinion. To be very specific, regard lights-out. Often students study in their closets without the slightest feeling of guilt, feeling as though the standards are not really their own. If such areas were in student government hands, the problems could be worked on with more sensitivity, for the Council--being students themselves--would understand the students better than the faculty. Every man should regulate his conduct by values which are genuinely his. To follow the standards of another is to be unfree. If the Council, working together with the students by way of the Town Meeting, could increase student participation in standard-making, we could all conduct ourselves by values genuinely our own.",
+          "confidence": 0.8,
+          "uncertain_fields": []
+        },
+        {
+          "title": "LETTERS TO THE EDITORS",
+          "author": null,
+          "text": "I received the ISSINFO last week very much impressed. The directness, variety and many other aspects of it make it a good, solid paper. This is one thing that we alumni have been waiting for. We have an interest in Indian Springs that will never waver. I am especially pleased to learn that ya'll now offer a formal English class. This is one thing ISS needed. The interscholastic program will add new spirit to the campus which will be highly beneficial. This school paper can have a great unifying effect on the ISS campus by bringing about a greater school spirit. Keep it up! - Dan Davis, '58, Maryville College\n\nI'm very glad the Seniors have won the right to stay up late and that interscholastic athletics have crept into the routine of ISS. The class of '56 thought that when we left the faculty would rule with an iron hand, but we're certainly glad to hear that the faculty is still under control. In your next issue I suggest that you try to give as many addresses of alumni as possible as some of us would like to find out where they are and what they're doing. - Kenny Vines, '56, University of Alabama\n\nI received the second issue of the ISSINFO on Friday. It is very good and I think much better than the first. Why don't you print addresses of the alumni in one of your coming editions? What is the dope on Homecoming? What is the Council doing? Why don't you have a column with alumni giving tips or advice to the student body on what they've found useful in college or what they wish they'd learned better at ISS? - Chip Gambie, '58, Renssalaer\n\nEDITOR'S NOTE: A list of college addresses by class may be obtained from the ISSINFO upon request.",
+          "confidence": 0.9,
+          "uncertain_fields": []
+        }
+      ],
+      "confidence_overall": 0.85,
+      "flags": []
+    },
+    {
+      "page_number": 4,
+      "is_masthead": false,
+      "publication": {
+        "title": null,
+        "date": "December 1958",
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "Marching Through Harvard",
+          "author": "Bobby Sherman",
+          "text": "This is the first in a series of articles about various colleges and universities which Indian Springs Alumni are attending. It is the aim in printing these articles to give descriptions and impressions of these schools for the benefit of students (and their parents) who may be interested in attending them. The material about Harvard in this article comes from Bobby Sherman, former ISS Mayor, class of '58. The article is made up of portions from two letters received from Sherman this year.\n\nSince it is after midnight now, one is still up, I decided to take this opportunity to write.\n\nIt is very hard to start describing Harvard at any particular point. First of all, it is huge. All of the Freshmen are housed in the Yard, which reeks of tradition. I have one class in a building which stands next door to Longfellow's house, and not long ago, I found Theodore Roosevelt's name carved into a stone in a very unobtrusive place. Some of the dorms are old. Several of them antedate the Revolution, but they have all been remodeled. We had the good fortune of getting a relatively new dorm (1920), and we are very satisfied.\n\nOne facet of Harvard which surprised me a great deal, after hearing the complaints from Preston and Badham, was that we have excellent food. The food here is actually better than at ISS. It is provided in unlimited abundance, and in much more variety than at ISS.\n\nMy favorite course is entitled \"A Historical Introduction to the Physical Sciences,\" and it is about one-third Science, one-third history, and a third philosophy. I enjoy it tremendously.\n\nI was gratified to find, when I got up here, that Harvard isn't the cruel, impersonal, harsh diploma-mill which Wyatt characterized it as. The first week, my faculty advisor had me down to his house for tea. The upperclassmen whom Buddy and I met before we left home seem to feel an obligation to make us feel at home, and they have gone out of their way to invite us down to a House for dinner, and show us the ropes.\n\nI know you are wondering how we are faring academically. We seem to have had a good background in everything at ISS. The only difference is the greater bulk of work up here. Many of the boys stay up regularly until three or four o'clock in the morning to work. I can thank the generally extended lights-out last year for my wisdom in that area. I always try to wind up about 12 and get to bed, and consequently have to budget my time during the day.\n\nI tried out for the big Glee Club, but did not make it. However, I did make the Freshman Glee Club, and have been made Head Manager. The Freshman Glee Club is vastly inferior to ISS, and the Harvard Glee Club is not really too superior. When you get away from ISS, you see that the Glee Club was one of the most rewarding experiences there.\n\nHarvard is all it is cracked up to be. Of course it is quite rigorous\u2014too rigorous in fact to allow for sufficient thinking. That is really the only objection I have to Harvard.\n\nThe ISSINFO editors would like to request that other Alumni contribute their impressions of college life. Your experiences are an invaluable aid to ISS Seniors selecting a college or university to attend.",
+          "confidence": 0.85,
+          "uncertain_fields": []
+        }
+      ],
+      "confidence_overall": 0.8,
+      "flags": []
+    },
+    {
+      "page_number": 5,
+      "is_masthead": false,
+      "publication": {
+        "title": null,
+        "date": "December 1958",
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "SOCCER PREMIERE AT McCALLIE",
+          "author": null,
+          "text": "Speed, size, experience and good sportsmanship characterized the McCallie soccer team, first Interscholastic soccer rival of Indian Springs, in the game at Chattanooga last Saturday. The neophyte ISS squad, playing veterans with an all-senior first string, mustered one goal to the opponent's four. After winning the toss, ISS elected to defend the east goal and McCallie immediately set a fast pace. After four minutes of play, they scored from the left-wing position on a beautiful, twenty-yard shot. Midway in the second quarter, they scored again on a corner kick superbly played by the right inside man. At the beginning of the third quarter, McCallie scored twice in rapid succession on close goal shots. After the McCallie third string entered play, ISS was naturally able to compete more effectively, moving in close on Halfback kicks. After McCallie's goalie fumbled a well-placed shot, Lathrop and Raines outmaneuvered the opposing fullbacks to score for Indian Springs. McCallie School was one of the first members of the Independent School Conference to participate in soccer competition. Its teams have, in past years, captured both second and third positions in Conference play. The team has high hopes and good odds to win the Conference Championship. Indian Springs has led in developing soccer competition among schools in the Birmingham-Shelby County area having scheduled clinic-type games with St. Bernard's and Birmingham University schools.",
+          "confidence": 0.9,
+          "uncertain_fields": []
+        },
+        {
+          "title": "POETIC EXCHANGE",
+          "author": null,
+          "text": "The following poems were recently exchanged between \u201cAnonymous\u201d, a person living in a place known as Cambridge, Mass. (the first poem), and Mr. Frank Cantey, our own \u201cPoet Laureate.\u201d This year's poem: To Poet Laureate of I. So. So3: Blesses are they, who, with pen in hand, Solve the problems of life with verses grand; But damned are those who confound their philosophy, With obscure expressions like \"Q.E.D.\" - \u201canonymous\u201d REPLY: To admit the phrase Q. E. D. Belongs in the realm of obscurity Quite definitely is the apogee of sophomoric illiteracy.",
+          "confidence": 0.7,
+          "uncertain_fields": [
+            "author",
+            "some lines in poem text due to OCR errors"
+          ]
+        },
+        {
+          "title": "JUST BETWEEN US",
+          "author": null,
+          "text": "Two hustling ISS Basketball Teams started the season off in high gear against Columbiana two weeks ago when both varsity and \"B\" teams came through with victories. The final scores were: Columbiana varsity\u201442, Indian Springs varsity--63; Columbiana \"B\"\u201440, Indian Springs \"B\"\u201456. In their second game of the season, played at Thompson High, the ISS basketball teams split a double-header, the \"B\" team taking its first defeat and the varsity chalking up another victory. The ISS varsity was up against an experienced team; though ISS stayed ahead from the first quarter and throughout the game, Thompson was always a threat. A significant factor in holding back the Thompson opponents was a strong man-to-man defense thrown up by ISS and led by Kip Porter. Both teams had trouble finding their range during the first half, and ISS led by only 8 points at half-time. The opposition was still off in the last half with ISS catching fire, and the final score was 53-34. Ehney Camp led the ISS offense with 22 points. In the \"B\" game, Thompson definitely outplayed and outehustled ISS. Offensively, ISS had trouble from the floor and especially from the foul lines and defensively, they could not slow down the hard-driving aggressive Thompson team. Also an obstacle to ISS was the tight zone defense played by Thompson which forced ISS to shoot from the outside. Failing either to hit well from the outside or to rebound the missed shots, the ISS \"B\" team lost by a score of 42-34. Most alumni who visited the campus over the Thanksgiving holidays were in time to see ISS's first interscholastic game. Familiar faces included Bill Lewis, Joe Pigford, Tommy Lane, John & Wilmer Poynor, Arthur Bagby, Bob Hawk, Horace Doss, McGhee Porter, Eston Stead, Hardie Meade, Allen Williams, Jerry Pieh and Bob Cleckler. Running 29 seconds slower than his best recorded time, Jerry Lanning crossed the finish line twenty-ninth in a field of seventy-six runners, from eleven schools, in the State Cross Country Competition at Shades Valley last Friday. Lanning was 83 seconds behind the new State Champion, Herschel Mills of Tuscaloosa County High. An eight man ISS Cross Country Team will compete in a weekend sports extravaganza at Troy State College Saturday. At least 150 runners from Florida, Georgia and Alabama are expected to participate.",
+          "confidence": 0.85,
+          "uncertain_fields": [
+            "author",
+            "some player names may have OCR errors"
+          ]
+        }
+      ],
+      "confidence_overall": 0.85,
+      "flags": []
+    },
+    {
+      "page_number": 6,
+      "is_masthead": false,
+      "publication": {
+        "title": null,
+        "date": "December 1958",
+        "series": null
+      },
+      "articles": [
+        {
+          "title": "SMOKE SIGNALS",
+          "author": null,
+          "text": "Quite a distinction has been awarded the Junior class! For the first time, the 11th grade has extended lights-out! With extra-curricular activities taking so much afternoon and evening free time, the Juniors felt that an occasional lights-out extension would benefit their scholastic achievement. They also felt that having a choice of working late or going to bed would help them develop more responsible study habits.\n\nSelf-enforced regulations are the same for Juniors as for Seniors. The faculty may inspect the situation at any time and misconduct would result in losing these privileges permanently.\n\nWho's next?\n\nA special course in Music Theory was begun on November 20 for boys who were especially interested in music theory and who may plan to major in music in college. Eight boys are presently in the class which meets regularly on Thursday evenings.\n\nThe class of '62 (Freshmen) recently re-elected class officers because of their belief that earlier elections were based on \"just impressions.\" The new officers are virtually the same as previous ones, however: President Frank Poynor, Vice-President of Education Madoc Thomas, Vice-President of Services Robert Hoggard, Vice-President of Protection Ed Williams, Vice-President of Development Lem Coley, Vice-President of Recreation Howard Cruse.\n\nThe present Commissioner of Recreation, Mr. B.D. Smith IV, has received acclaim from many quarters for his unique, well-carried-out dances. On November 22, there was a record dance in the library with the theme of modern art. Decorations consisted of a large mobile hanging from the ceiling, and various paintings on the walls, all of which characterized the theme. At the end of the dance, 150 balloons cascaded down to the floor from above, surprising the merry-makers with new color and noise.\n\nThe Christmas Dance, possibly the biggest of the year, will be December 13 in the gymnasium. The band will be Paul Moley's. Don't miss it!\n\nOFFICIAL DOCUMENTS of the Commission on Protection\n\n-David H. Rinald, Commissioner\n\nArticle I - A small bonfire was started on the dirt road between the horse-barn and the shop.\nArticle II - At the sound of the siren, Chief Batson & company rallied and put out the holocaust in precisely six and one-half minutes.\nArticle III - Commissioner Rinald was \"very pleased\" with the time recorded.\n\nFiled and Affirmed by David H. Rinald",
+          "confidence": 0.85,
+          "uncertain_fields": [
+            "title",
+            "author"
+          ]
+        }
+      ],
+      "confidence_overall": 0.85,
+      "flags": []
+    }
+  ],
+  "processing_summary": {
+    "total_pages": 6,
+    "low_confidence_pages": []
+  }
+}
+</script>
+
+<script>
+    const data = JSON.parse(document.getElementById('issue-data').textContent);
+    const pages = data.pages || [];
+    const metadata = data.issue_metadata || {};
+
+    const articles = pages.flatMap(page => (page.articles || []).map((article, index) => ({
+      ...article,
+      page_number: page.page_number,
+      article_index: index,
+      id: `p${page.page_number}-a${index}`
+    })));
+
+    const publicationTitle = metadata.publication_title || metadata.title || 'Untitled Publication';
+    document.getElementById('publicationTitle').textContent = publicationTitle;
+    document.getElementById('issueMeta').textContent = [metadata.date, metadata.series].filter(Boolean).join(' · ') || 'No issue metadata';
+    document.getElementById('pageCount').textContent = pages.length;
+    document.getElementById('articleCount').textContent = articles.length;
+    document.getElementById('lowConfCount').textContent = articles.filter(a => Number(a.confidence || 0) < 0.6).length;
+
+    const pageFilter = document.getElementById('pageFilter');
+    pages.forEach(page => {
+      const option = document.createElement('option');
+      option.value = String(page.page_number);
+      option.textContent = `Page ${page.page_number}`;
+      pageFilter.appendChild(option);
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const confidenceFilter = document.getElementById('confidenceFilter');
+    const content = document.getElementById('content');
+    const articleList = document.getElementById('articleList');
+
+    function escapeHTML(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function confidenceClass(confidence) {
+      const c = Number(confidence || 0);
+      if (c >= 0.85) return 'ok';
+      if (c >= 0.6) return 'warn';
+      return 'bad';
+    }
+
+    function confidenceLabel(confidence) {
+      const c = Number(confidence || 0);
+      if (c >= 0.85) return 'High confidence';
+      if (c >= 0.6) return 'Medium confidence';
+      return 'Low confidence';
+    }
+
+    function matchesConfidence(article) {
+      const mode = confidenceFilter.value;
+      const c = Number(article.confidence || 0);
+      if (mode === 'high') return c >= 0.85;
+      if (mode === 'medium') return c >= 0.6 && c < 0.85;
+      if (mode === 'low') return c < 0.6;
+      return true;
+    }
+
+    function highlight(text, query) {
+    const safe = escapeHTML(text || '');
+    if (!query) return safe;
+    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return safe.replace(new RegExp(`(${escapedQuery})`, 'gi'), '<mark>$1</mark>');
+    }
+    
+    function filteredArticles() {
+      const query = searchInput.value.trim().toLowerCase();
+      const selectedPage = pageFilter.value;
+      return articles.filter(article => {
+        const haystack = [article.title, article.author, article.text].join(' ').toLowerCase();
+        const matchesQuery = !query || haystack.includes(query);
+        const matchesPage = selectedPage === 'all' || String(article.page_number) === selectedPage;
+        return matchesQuery && matchesPage && matchesConfidence(article);
+      });
+    }
+
+    function render() {
+      const query = searchInput.value.trim();
+      const visible = filteredArticles();
+      articleList.innerHTML = '';
+      content.innerHTML = '';
+
+      if (!visible.length) {
+        content.innerHTML = '<div class="empty">No articles match the current filters.</div>';
+        return;
+      }
+
+      visible.forEach((article, i) => {
+        const listButton = document.createElement('button');
+        listButton.className = 'list-item' + (i === 0 ? ' active' : '');
+        listButton.innerHTML = `
+          <span class="list-title">${escapeHTML(article.title || 'Untitled')}</span>
+          <span class="list-meta">Page ${article.page_number} · ${escapeHTML(article.author || 'Unknown author')}</span>
+        `;
+        listButton.addEventListener('click', () => {
+          document.querySelectorAll('.list-item').forEach(el => el.classList.remove('active'));
+          listButton.classList.add('active');
+          document.getElementById(article.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        articleList.appendChild(listButton);
+
+        const uncertainty = (article.uncertain_fields || []).length
+          ? `<span class="badge warn">Uncertain: ${escapeHTML(article.uncertain_fields.join(', '))}</span>`
+          : '<span class="badge ok">No uncertain fields</span>';
+
+        const articleEl = document.createElement('article');
+        articleEl.id = article.id;
+        articleEl.innerHTML = `
+          <h2>${highlight(article.title || 'Untitled', query)}</h2>
+          <div class="byline">${escapeHTML(article.author || 'Unknown author')} · Page ${article.page_number}</div>
+          <div class="badges">
+            <span class="badge ${confidenceClass(article.confidence)}">${confidenceLabel(article.confidence)}: ${Number(article.confidence || 0).toFixed(2)}</span>
+            ${uncertainty}
+          </div>
+          <div class="article-text">${highlight(article.text || '', query)}</div>
+        `;
+        content.appendChild(articleEl);
+      });
+    }
+
+    searchInput.addEventListener('input', render);
+    pageFilter.addEventListener('change', render);
+    confidenceFilter.addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>
